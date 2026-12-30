@@ -33,7 +33,10 @@ const notoSansKannada = Noto_Sans_Kannada({
 });
 
 export const metadata: Metadata = {
-  title: "PARIKSHA — Karnataka & Central Govt Exam Tracker & PYQ Archive",
+  title: {
+    default: "PARIKSHA",
+    template: "%s · PARIKSHA",
+  },
   description:
     "PARIKSHA: Official notification cycles, verified final answer keys, and bilingual Kannada–English previous year question papers for KPSC, KEA, KSP, UPSC, SSC, IBPS, and RRB.",
   manifest: "/manifest.webmanifest",
