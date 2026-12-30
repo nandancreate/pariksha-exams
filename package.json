@@ -1,0 +1,19 @@
+{
+  "name": "exams-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "dev": "pnpm --filter @exams/db build && pnpm --filter @exams/web dev",
+    "build": "pnpm --filter @exams/db build && pnpm --filter @exams/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm --filter @exams/web lint",
+    "db:generate": "pnpm --filter @exams/db generate",
+    "db:push": "pnpm --filter @exams/db push",
+    "db:seed": "pnpm --filter @exams/db seed"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}
