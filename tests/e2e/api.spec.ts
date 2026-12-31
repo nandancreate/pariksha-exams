@@ -230,6 +230,24 @@ test.describe("API Routes — Seed Fallback Integration", () => {
     });
     expect(badAdmin.status()).toBe(400);
 
+    const badCycleUrl = await request.patch("/api/admin/review", {
+      data: {
+        type: "cycle",
+        id: 1,
+        notificationPdfUrl: "javascript:alert(1)",
+      },
+    });
+    expect(badCycleUrl.status()).toBe(400);
+
+    const oversizedAnswers: Record<string, string> = {};
+    for (let i = 1; i <= 501; i++) {
+      oversizedAnswers[String(i)] = "A";
+    }
+    const oversizedMock = await request.post("/api/mock/submit", {
+      data: { paperId: 1, answers: oversizedAnswers },
+    });
+    expect(oversizedMock.status()).toBe(400);
+
     const manifestRes = await request.get("/manifest.webmanifest");
     expect(manifestRes.status()).toBe(200);
     const manifestJson = await manifestRes.json();

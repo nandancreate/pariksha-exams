@@ -136,4 +136,36 @@ describe("generateExamIcs", () => {
     expect(content).toContain("Application Deadline");
     expect(content).toContain("Exam Date");
   });
+
+  it("strips CR and LF from event.url to prevent ICS CRLF injection", () => {
+    const exam: ExamWithCycles = {
+      id: 2,
+      slug: "kpsc-fda",
+      name: "KPSC FDA",
+      board: "KPSC",
+      level: "STATE_KA",
+      negativeMarkingRatio: "0.2500",
+      officialUrl: "https://kpsc.kar.nic.in",
+      cycles: [
+        {
+          id: 20,
+          examId: 2,
+          year: 2026,
+          status: "Application Open",
+          notificationDate: "2026-02-01",
+          applyStart: "2026-02-05",
+          applyEnd: "2026-03-10",
+          examDate: null,
+          notificationPdfUrl:
+            "https://kpsc.kar.nic.in/fda.pdf\r\nSUMMARY:INJECTED",
+        },
+      ],
+    };
+
+    const { content } = generateExamIcs(exam, new Date("2026-03-01T10:00:00Z"));
+    expect(content).not.toContain("\r\nSUMMARY:INJECTED");
+    expect(content).toContain(
+      "URL:https://kpsc.kar.nic.in/fda.pdfSUMMARY:INJECTED"
+    );
+  });
 });

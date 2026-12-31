@@ -979,6 +979,9 @@ export async function reportQuestion(input: {
       reason: input.reason,
       createdAt,
     };
+    if (store.reportsList.length >= 500) {
+      store.reportsList.shift();
+    }
     store.reportsList.push(report);
 
     return {
@@ -987,11 +990,11 @@ export async function reportQuestion(input: {
     };
   }
 
-  const existing = await db.query.questions.findFirst({
-    where: (tbl, { eq }) => eq(tbl.id, input.questionId),
-    columns: { id: true },
-  });
-  if (!existing) return null;
+  const res = await db.$client.query(
+    "UPDATE questions SET verified = false WHERE id = $1 RETURNING id",
+    [input.questionId]
+  );
+  if ((res.rowCount ?? 0) === 0) return null;
 
   return {
     ok: true,

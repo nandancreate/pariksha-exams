@@ -38,6 +38,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (Object.keys(payload.answers).length > 500) {
+    return NextResponse.json(
+      { error: "answers exceeds maximum of 500 entries" },
+      { status: 400 }
+    );
+  }
+
   const rawTime = Number(payload.timeTakenSeconds ?? 0);
   const timeTakenSeconds =
     Number.isFinite(rawTime) && rawTime >= 0 ? Math.floor(rawTime) : 0;

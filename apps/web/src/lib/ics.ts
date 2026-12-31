@@ -70,7 +70,10 @@ export function buildIcsEventLines(
   ];
 
   if (event.url) {
-    lines.push(`URL:${event.url}`);
+    const safeUrl = event.url.replace(/[\r\n]/g, "").trim();
+    if (safeUrl) {
+      lines.push(`URL:${safeUrl}`);
+    }
   }
 
   lines.push("END:VEVENT");

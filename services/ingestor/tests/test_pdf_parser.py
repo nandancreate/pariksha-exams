@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import patch
 
 import fitz  # PyMuPDF
+import pytest
 
 from parser.pdf_parser import (
     PdfParserConfig,
+    extract_pages_from_pdf,
     match_answer_key,
     parse_answer_key_text,
     parse_pdf,
@@ -142,3 +145,38 @@ def test_parse_answer_key_text_handles_dropped_questions() -> None:
     key_text = "1. A  2. C  3. X  4) D  Q5: *"
     mapping = parse_answer_key_text(key_text)
     assert mapping == {1: "A", 2: "C", 3: "DROPPED", 4: "D", 5: "DROPPED"}
+
+
+def test_pdf_parser_rejects_oversized_bytes_and_file(tmp_path: Path) -> None:
+    pdf_bytes = _make_pdf_bytes(["1. Sample?\n(A) 1 (B) 2 (C) 3 (D) 4"])
+    tiny_limit = len(pdf_bytes) - 1
+
+    with pytest.raises(ValueError, match="max_bytes"):
+        extract_pages_from_pdf(pdf_bytes, max_bytes=tiny_limit)
+
+    pdf_file = tmp_path / "oversized.pdf"
+    pdf_file.write_bytes(pdf_bytes)
+    with pytest.raises(ValueError, match="max_bytes"):
+        parse_pdf(
+            pdf_file,
+            exam_slug="kpsc-kas",
+            year=2024,
+            stage="Prelims",
+            max_bytes=tiny_limit,
+        )
+
+
+def test_pdf_parser_rejects_excessive_page_count() -> None:
+    four_page_pdf = _make_pdf_bytes(["Page 1", "Page 2", "Page 3", "Page 4"])
+
+    with pytest.raises(ValueError, match="max_pages"):
+        extract_pages_from_pdf(four_page_pdf, max_pages=3)
+
+    with pytest.raises(ValueError, match="max_pages"):
+        parse_pdf(
+            four_page_pdf,
+            exam_slug="upsc-cse",
+            year=2024,
+            stage="Prelims",
+            max_pages=3,
+        )

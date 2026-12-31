@@ -116,16 +116,34 @@ def _ocr_pixmap(pixmap: fitz.Pixmap, config: PdfParserConfig) -> tuple[str, floa
 def extract_pages_from_pdf(
     pdf_source: Union[str, Path, bytes],
     config: Optional[PdfParserConfig] = None,
+    *,
+    max_pages: int = 300,
+    max_bytes: int = 100 * 1024 * 1024,
 ) -> list[PageExtraction]:
     """Extract text per page using PyMuPDF, falling back to Tesseract OCR on scanned pages."""
     cfg = config or PdfParserConfig()
     if isinstance(pdf_source, (bytes, bytearray)):
+        if len(pdf_source) > max_bytes:
+            raise ValueError(
+                f"PDF size ({len(pdf_source)} bytes) exceeds max_bytes limit ({max_bytes} bytes)."
+            )
         doc = fitz.open(stream=bytes(pdf_source), filetype="pdf")
     else:
+        path = Path(pdf_source)
+        if path.is_file():
+            size_bytes = path.stat().st_size
+            if size_bytes > max_bytes:
+                raise ValueError(
+                    f"PDF size ({size_bytes} bytes) exceeds max_bytes limit ({max_bytes} bytes)."
+                )
         doc = fitz.open(str(pdf_source))
 
     pages: list[PageExtraction] = []
     try:
+        if len(doc) > max_pages:
+            raise ValueError(
+                f"PDF page count ({len(doc)}) exceeds max_pages limit ({max_pages})."
+            )
         for idx, page in enumerate(doc, start=1):
             digital_text = (page.get_text("text") or "").strip()
             compact_len = len("".join(digital_text.split()))
@@ -371,10 +389,17 @@ def parse_pdf(
     paper_id: Optional[str] = None,
     answer_key: Optional[dict[int, str]] = None,
     config: Optional[PdfParserConfig] = None,
+    max_pages: int = 300,
+    max_bytes: int = 100 * 1024 * 1024,
 ) -> list[ParsedQuestion]:
     """End-to-end PDF -> ParsedQuestion pipeline with digital + OCR fallback."""
     cfg = config or PdfParserConfig()
-    pages = extract_pages_from_pdf(pdf_source, config=cfg)
+    pages = extract_pages_from_pdf(
+        pdf_source,
+        config=cfg,
+        max_pages=max_pages,
+        max_bytes=max_bytes,
+    )
     if not pages:
         return []
 

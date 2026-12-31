@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
   getAdminReviewData,
@@ -28,14 +29,30 @@ const STATUS_ALIASES: Record<string, ExamCycleStatus> = {
 
 const VALID_OPTIONS = new Set<"A" | "B" | "C" | "D">(["A", "B", "C", "D"]);
 
+function sha256Digest(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
 function checkAdminAuth(request: NextRequest): NextResponse | null {
   const configuredSecret = process.env.ADMIN_SECRET?.trim();
   if (!configuredSecret) {
+    if (
+      process.env.VERCEL_ENV === "production" ||
+      process.env.VERCEL === "1"
+    ) {
+      return NextResponse.json(
+        { error: "Admin endpoint disabled: ADMIN_SECRET not configured" },
+        { status: 503 }
+      );
+    }
     return null;
   }
 
-  const provided = request.headers.get("x-admin-secret")?.trim();
-  if (!provided || provided !== configuredSecret) {
+  const provided = request.headers.get("x-admin-secret")?.trim() ?? "";
+  if (
+    !provided ||
+    !timingSafeEqual(sha256Digest(provided), sha256Digest(configuredSecret))
+  ) {
     return NextResponse.json(
       { error: "Unauthorized: invalid or missing x-admin-secret" },
       { status: 401 }
@@ -43,6 +60,25 @@ function checkAdminAuth(request: NextRequest): NextResponse | null {
   }
 
   return null;
+}
+
+function normalizeNullableHttpUrl(
+  value: unknown
+): { ok: true; value: string | null | undefined } | { ok: false } {
+  if (value === undefined) return { ok: true, value: undefined };
+  if (value === null || value === "") return { ok: true, value: null };
+  if (typeof value !== "string") return { ok: false };
+  const trimmed = value.trim();
+  if (!trimmed) return { ok: true, value: null };
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return { ok: false };
+    }
+    return { ok: true, value: parsed.toString() };
+  } catch {
+    return { ok: false };
+  }
 }
 
 function normalizeNullableDate(
@@ -189,6 +225,9 @@ export async function PATCH(request: NextRequest) {
     const applyStart = normalizeNullableDate(payload.applyStart);
     const applyEnd = normalizeNullableDate(payload.applyEnd);
     const examDate = normalizeNullableDate(payload.examDate);
+    const notificationPdfUrl = normalizeNullableHttpUrl(
+      payload.notificationPdfUrl
+    );
 
     if (
       !notificationDate.ok ||
@@ -202,6 +241,13 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    if (!notificationPdfUrl.ok) {
+      return NextResponse.json(
+        { error: "Invalid notificationPdfUrl. Expected http:// or https:// URL." },
+        { status: 400 }
+      );
+    }
+
     const updated = await updateAdminCycle({
       id,
       status,
@@ -209,12 +255,7 @@ export async function PATCH(request: NextRequest) {
       applyStart: applyStart.value,
       applyEnd: applyEnd.value,
       examDate: examDate.value,
-      notificationPdfUrl:
-        payload.notificationPdfUrl === null
-          ? null
-          : typeof payload.notificationPdfUrl === "string"
-            ? payload.notificationPdfUrl.trim() || null
-            : undefined,
+      notificationPdfUrl: notificationPdfUrl.value,
     });
 
     if (!updated) {
